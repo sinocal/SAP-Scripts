@@ -1,0 +1,253 @@
+import win32com.client
+import sys
+import subprocess
+import time
+
+
+def abrir_sap():
+    subprocess.Popen("C://Program Files//SAP//FrontEnd//SAPGUI//saplogon.exe")
+
+    for _ in range(30):
+        try:
+            SapGuiAuto = win32com.client.GetObject("SAPGUI")
+            break
+        except:
+            time.sleep(1)
+    else:
+        raise Exception("SAP Logon no inició correctamente")
+    
+    application = SapGuiAuto.GetScriptingEngine
+    conn_name = "01. ERP EHP8 Produccion"
+    connection = application.OpenConnection(conn_name, True)
+    time.sleep(5)
+    # TODO: cambiar el tiempo de espera a una revision de si el programa está abierto o no
+
+def cerrar_sap():
+    SapGuiAuto = win32com.client.GetObject("SAPGUI")
+    application = SapGuiAuto.GetScriptingEngine
+    connection = application.Children(0)
+    session = connection.Children(0)
+    try:
+        session.findById("wnd[0]").close()
+
+        if session.Children.Count > 1:
+            session.findById("wnd[1]/usr/btnSPOP-OPTION1").press()
+
+    except Exception as e:
+        print(e)
+    
+
+    subprocess.run(["taskkill", "/IM", "saplogon.exe", "/F"],check=False)
+
+def liberar(n_documento, umbral_precio = 10000000):
+    # abrir SAP
+    SAP_session = MiSessionSAP()
+    
+    # Abrir transaccion, cerrar script en caso de que no haya un documento valido o no hayan documentos para liberar
+    if not SAP_session.prep_tx_ME28(n_documento):
+        sys.exit()
+    
+    # contar el total de filas
+    total_filas, mygrid = SAP_session.contar_filas()
+    
+    flag_fin = liberar_documentos(total_filas, mygrid, umbral_precio) # libera la sabana completa, pasa al siguiente en caso de no cumplir con el umbral
+
+    if not flag_fin:
+        SAP_session.session.findById("wnd[0]").maximize()
+
+    return flag_fin
+
+class MiSessionSAP:
+    def __init__(self):
+        SapGuiAuto = win32com.client.GetObject("SAPGUI")
+        application = SapGuiAuto.GetScriptingEngine
+        connection = application.Children(0)
+        self.session = connection.Children(0)
+        # self.session.findById("wnd[0]").iconify()
+
+    def prep_tx_ME28(self, n_documento):
+
+        documento = bool(n_documento)
+        # Abrir transaccion
+        self.session.StartTransaction("ME28")
+
+        # completar campos
+        self.session.findById("wnd[0]/usr/ctxtP_FRGCO").text = "ZC"
+        self.session.findById("wnd[0]/usr/ctxtLISTU").text = "alv"
+        if documento:
+            self.session.findById("wnd[0]/usr/ctxtS_EBELN-LOW").text = n_documento
+
+        # Ejecutar
+        self.session.findById("wnd[0]").sendVKey(8)
+
+        # revisar si hay registros para liberar 
+        mensaje = self.session.findById("wnd[0]/sbar").Text
+        mensaje_type = self.session.findById("wnd[0]/sbar").MessageType
+
+        print(mensaje)
+        
+        if mensaje_type == "S" and mensaje == "No existe ningún documento de compras adecuado":
+            # terminar
+            # print(mensaje)
+            # interrumpir, por ahora con el fin del script
+            # print("Terminando")
+            # sys.exit()
+            cerrar_sap()
+            return False
+        elif False:
+            # TODO: agregar caso en que no se pasa un documento y no hayan pedidos para liberar
+            return False
+        else:
+            return True
+        
+    def contar_filas(self):
+        mygrid = self.session.findById("wnd[0]/usr/cntlGRID1/shellcont/shell")
+        totalRows = mygrid.RowCount
+        print(f"Total de liberaciones pendientes: {totalRows}")
+
+        return totalRows, mygrid
+
+    def prep_tx_ME29N(self, n_documento):
+        # Abrir transaccion
+        self.session.StartTransaction("ME29N")
+
+        # abrir dialogo "Otro pedido" e ingresar el documento
+        self.session.findById("wnd[0]/mbar/menu[0]/menu[0]").select()
+        self.session.findById("wnd[1]/usr/subSUB0:SAPLMEGUI:0003/ctxtMEPO_SELECT-EBELN").text = n_documento
+        self.session.findById("wnd[1]/usr/subSUB0:SAPLMEGUI:0003/ctxtMEPO_SELECT-EBELN").caretPosition = len(n_documento)
+        self.session.findById("wnd[1]").sendVKey(0)
+
+        # revisar si el pedido cargo correctamente
+        mensaje = self.session.findById("wnd[0]/sbar").Text
+        mensaje_type = self.session.findById("wnd[0]/sbar").MessageType
+
+        print(n_documento)
+        print(mensaje)
+
+        if mensaje_type in ("E", "A"):
+            return False
+        else:
+            return True
+
+    def revisar_liberado_logistica(self):
+        # TODO: definir el criterio exacto para detectar si el pedido ya fue liberado por logistica.
+        # El .vbs no graba este chequeo (el recorder no captura condicionales), pero el flujo manual
+        # lo exige antes de agregar el mensaje. Candidato a revisar en SAP: el icono de estado en la
+        # pestaña "tabpTABHDT8" (Estado de liberacion), mismo elemento usado en validar_liberacion():
+        # wnd[0]/usr/subSUB0:SAPLMEGUI:0010/subSUB2:SAPLMEVIEWS:1100/subSUB2:SAPLMEVIEWS:1200/
+        # subSUB1:SAPLMEGUI:1211/tblSAPLMEGUITC_1211/btnMEPO1211-STATUSICON[0,0]
+        # Leer su Tooltip/IconName y comparar contra el valor que indica "liberado".
+        return True
+
+    def agregar_mensaje(self):
+        base_header = "wnd[0]/usr/subSUB0:SAPLMEGUI:0010/subSUB1:SAPLMEVIEWS:1100/subSUB2:SAPLMEVIEWS:1200/subSUB1:SAPLMEGUI:1102/tabsHEADER_DETAIL"
+        self.session.findById(f"{base_header}/tabpTABHDT8").select()
+        self.session.findById(f"{base_header}/tabpTABHDT13").select()
+        self.session.findById("wnd[0]/mbar/menu[2]/menu[0]").select()
+
+        # TODO: Antes de agregar el mensaje nuevo hay que encontrar el ultimo mensaje de la lista y agregar los datos del nuevo a la fila siguiente
+        
+        nom_tbl_msg = "wnd[0]/usr/tblSAPDV70ATC_NAST3"
+        tabla_msg = self.session.findById(f"{nom_tbl_msg}")
+        total_filas_mensajes = tabla_msg.RowCount
+        filas_visibles = tabla_msg.VisibleRowCount
+        print(f"Filas visibles: {filas_visibles}, Filas Cargadas: {total_filas_mensajes}")
+
+        for i in range(total_filas_mensajes):
+            # print(i)
+            val_clas_msg = self.session.findById(f"{nom_tbl_msg}/ctxtDNAST-KSCHL[1,{i}]").text
+            # print(f"Mensaje: {val_clas_msg}, es vacio? {val_clas_msg == ''}")
+            if val_clas_msg == '':
+                fila_msg = i
+                break
+            if i == 9:
+                tabla_msg.VerticalScrollbar.Position = 10
+
+        print(f"Fila nuevo mensaje: {fila_msg}")
+
+        # agregar mensaje nuevo
+        # self.session.findById("wnd[0]/mbar/menu[2]/menu[0]").select()
+
+        self.session.findById(f"{nom_tbl_msg}/ctxtDNAST-KSCHL[1,{fila_msg}]").text = "NEU"
+        self.session.findById(f"{nom_tbl_msg}/cmbNAST-NACHA[3,{fila_msg}]").key = "6"
+        self.session.findById(f"{nom_tbl_msg}/ctxtDNAST-PARVW[4,{fila_msg}]").text = "PR"
+        self.session.findById(f"{nom_tbl_msg}/ctxtDV70A-PARNR12[5,{fila_msg}]").text = "1000"
+        self.session.findById(f"{nom_tbl_msg}/ctxtNAST-SPRAS[6,{fila_msg}]").text = "ES"
+        self.session.findById(f"{nom_tbl_msg}/ctxtDNAST-KSCHL[1,{fila_msg}]").setFocus()
+
+    
+
+        # seleccionar la fila recien agregada y pasar a "Datos adicionales"
+        self.session.findById(f"{nom_tbl_msg}").getAbsoluteRow(fila_msg).selected = True
+        self.session.findById("wnd[0]/tbar[1]/btn[5]").press()
+    
+
+        # # cambiar la modalidad de envio a "Enviar inmediatamente (al grabar la aplicacion)"
+        self.session.findById("wnd[0]/usr/cmbNAST-VSZTP").key = "4"
+        # self.session.findById("wnd[0]/tbar[0]/btn[0]").press()
+
+        # # grabar y volver
+        self.session.findById("wnd[0]/tbar[0]/btn[3]").press() #volver
+        self.session.findById("wnd[0]/tbar[0]/btn[3]").press() #volver
+        # self.session.findById("wnd[0]/tbar[0]/btn[11]").press() # ! grabar
+
+    def validar_liberacion(self):
+        base_header = "wnd[0]/usr/subSUB0:SAPLMEGUI:0010/subSUB1:SAPLMEVIEWS:1100/subSUB2:SAPLMEVIEWS:1200/subSUB1:SAPLMEGUI:1102/tabsHEADER_DETAIL"
+        self.session.findById(f"{base_header}/tabpTABHDT8").select()
+
+        base_item = "wnd[0]/usr/subSUB0:SAPLMEGUI:0010/subSUB2:SAPLMEVIEWS:1100/subSUB2:SAPLMEVIEWS:1200/subSUB1:SAPLMEGUI:1211/tblSAPLMEGUITC_1211"
+        self.session.findById(f"{base_item}/btnMEPO1211-STATUSICON[0,0]").setFocus()
+        self.session.findById(f"{base_item}/btnMEPO1211-STATUSICON[0,0]").press()
+
+        self.session.findById(f"{base_item}/txtMEPO1211-EBELP[1,0]").setFocus()
+        self.session.findById(f"{base_item}/txtMEPO1211-EBELP[1,0]").caretPosition = 2
+
+        self.session.findById("wnd[0]/mbar/menu[2]/menu[0]").select()
+
+        self.session.findById("wnd[0]/tbar[0]/btn[3]").press()
+        self.session.findById("wnd[0]/tbar[0]/btn[3]").press()
+
+def liberar_mensaje(n_documento):
+    # abrir SAP
+    SAP_session = MiSessionSAP()
+
+    # Abrir transaccion ME29N sobre el pedido indicado
+    if not SAP_session.prep_tx_ME29N(n_documento):
+        # sys.exit() # descomentar en version de produccion
+        print("Error al cargar el pedido")
+    # SAP_session.prep_tx_ME29N(n_documento)
+
+    # TODO: agregar revision de si esta liberado por logistica
+    # if not SAP_session.revisar_liberado_logistica():
+    #     print("El pedido no esta liberado por logistica, no se continua")
+    #     return False
+
+    SAP_session.agregar_mensaje()
+    # SAP_session.validar_liberacion()
+
+    return False # TODO: ver como devolver el flag segun el flujo
+
+def liberar_documentos(total_filas, mygrid, umbral_precio):
+    fila = 0
+    liberados = 0
+    for _ in range(total_filas):
+        # print('Liberar: ', fila)
+
+        precioNeto = mygrid.GetCellValue(fila, "NETPR")
+        precioNeto = int(precioNeto.replace(".", ""))
+
+        if precioNeto >= umbral_precio:
+            fila += 1
+        else:
+            # liberar el primer item de la lista hasta que se acabe la lista
+            mygrid.setCurrentCell(fila,"ICON_RELEASE")
+            mygrid.selectedRows = str(fila)
+            mygrid.clickCurrentCell()
+            liberados += 1
+
+    print(f"Pedidos liberados: {liberados}")
+    return fila == 0
+            
+# TODO: funcion para ejecutar liberacion
+    # - documento particular
+    # - todos los documentos
