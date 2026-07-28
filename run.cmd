@@ -1,4 +1,4 @@
-cd "C:\Users\nfernandez\OneDrive - grupokaufmann\Documentos\GitHub\Sandbox_KSA\SAP Scripts"
+cd "C:\Users\nfernandez\OneDrive - grupokaufmann\Documentos\GitHub\SAP-Scripts"
 
 call conda activate sandbox
 

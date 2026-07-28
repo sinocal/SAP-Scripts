@@ -1,0 +1,5 @@
+__pycache__/
+
+# Ignore archivos de datos
+*.csv
+*.xlsx

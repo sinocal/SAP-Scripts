@@ -189,7 +189,7 @@ class MiSessionSAP:
         # # grabar y volver
         self.session.findById("wnd[0]/tbar[0]/btn[3]").press() #volver
         self.session.findById("wnd[0]/tbar[0]/btn[3]").press() #volver
-        # self.session.findById("wnd[0]/tbar[0]/btn[11]").press() # ! grabar
+        self.session.findById("wnd[0]/tbar[0]/btn[11]").press() # ! grabar
 
     def validar_liberacion(self):
         base_header = "wnd[0]/usr/subSUB0:SAPLMEGUI:0010/subSUB1:SAPLMEVIEWS:1100/subSUB2:SAPLMEVIEWS:1200/subSUB1:SAPLMEGUI:1102/tabsHEADER_DETAIL"
