@@ -6,7 +6,7 @@ import time
 
 def abrir_sap():
     subprocess.Popen("C://Program Files//SAP//FrontEnd//SAPGUI//saplogon.exe")
-
+    # SapGuiAuto = win32com.client.GetObject("SAPGUI")
     for _ in range(30):
         try:
             SapGuiAuto = win32com.client.GetObject("SAPGUI")
@@ -19,8 +19,7 @@ def abrir_sap():
     application = SapGuiAuto.GetScriptingEngine
     conn_name = "01. ERP EHP8 Produccion"
     connection = application.OpenConnection(conn_name, True)
-    time.sleep(5)
-    # TODO: cambiar el tiempo de espera a una revision de si el programa está abierto o no
+    # time.sleep(5)
 
 def cerrar_sap():
     SapGuiAuto = win32com.client.GetObject("SAPGUI")
@@ -129,23 +128,47 @@ class MiSessionSAP:
         else:
             return True
 
-    def revisar_liberado_logistica(self):
-        # TODO: definir el criterio exacto para detectar si el pedido ya fue liberado por logistica.
-        # El .vbs no graba este chequeo (el recorder no captura condicionales), pero el flujo manual
-        # lo exige antes de agregar el mensaje. Candidato a revisar en SAP: el icono de estado en la
-        # pestaña "tabpTABHDT8" (Estado de liberacion), mismo elemento usado en validar_liberacion():
-        # wnd[0]/usr/subSUB0:SAPLMEGUI:0010/subSUB2:SAPLMEVIEWS:1100/subSUB2:SAPLMEVIEWS:1200/
-        # subSUB1:SAPLMEGUI:1211/tblSAPLMEGUITC_1211/btnMEPO1211-STATUSICON[0,0]
-        # Leer su Tooltip/IconName y comparar contra el valor que indica "liberado".
-        return True
+    def estado_liberacion(self):
+    # def revisar_liberado_logistica(self):
+
+        # cambiar a la pestaña de "estrategia de liberacion"
+        self.session.findById("wnd[0]/usr/subSUB0:SAPLMEGUI:0010/subSUB1:SAPLMEVIEWS:1100/subSUB2:SAPLMEVIEWS:1200/subSUB1:SAPLMEGUI:1102/tabsHEADER_DETAIL/tabpTABHDT13").select()
+
+        # revisar la tabla de liberaciones
+        grid_liberaciones = self.session.findById("wnd[0]/usr/subSUB0:SAPLMEGUI:0010/subSUB1:SAPLMEVIEWS:1100/subSUB2:SAPLMEVIEWS:1200/subSUB1:SAPLMEGUI:1102/tabsHEADER_DETAIL/tabpTABHDT13/ssubTABSTRIPCONTROL2SUB:SAPLMERELVI:1100/cntlRELEASE_INFO/shellcont/shell")
+        cell_value = grid_liberaciones.GetCellValue(0,"ICON")
+
+        status_lib_log = grid_liberaciones.GetCellValue(0,"ICON")
+        status_lib_pric = grid_liberaciones.GetCellValue(1,"ICON")
+
+        print(f"Estado Logistica: {status_lib_log}")
+        print(f"Estado Pricing: {status_lib_pric}")
+
+        # if status_lib_log == "@01\QLiberación efectuada@" and status_lib_pric == "@5D\QEs posible liberar@":
+        if "Liberación efectuada" in status_lib_log and "Es posible liberar" in status_lib_pric:
+            # *es posible liberar
+            return 2
+                # return "liberar ZC"
+        elif "Liberación efectuada" in status_lib_log and "Liberación efectuada" in status_lib_pric:
+            # *liberacion OK
+            return 1
+                # return "liberacion correcta"
+        else:
+            # *algun otro caso
+            return 0
+            # return "revisar"
+
+        # return True cuando es posible liberar, esto pasa solo cuando logistica esta liberado y pricing no
+        # return "Liberación efectuada" in status_lib_log and "Es posible liberar" in status_lib_pric
+        
+        # if "Es posible liberar" in status_lib_log and "Es posible liberar" in status_lib_pric:
+
 
     def agregar_mensaje(self):
         base_header = "wnd[0]/usr/subSUB0:SAPLMEGUI:0010/subSUB1:SAPLMEVIEWS:1100/subSUB2:SAPLMEVIEWS:1200/subSUB1:SAPLMEGUI:1102/tabsHEADER_DETAIL"
         self.session.findById(f"{base_header}/tabpTABHDT8").select()
         self.session.findById(f"{base_header}/tabpTABHDT13").select()
         self.session.findById("wnd[0]/mbar/menu[2]/menu[0]").select()
-
-        # TODO: Antes de agregar el mensaje nuevo hay que encontrar el ultimo mensaje de la lista y agregar los datos del nuevo a la fila siguiente
         
         nom_tbl_msg = "wnd[0]/usr/tblSAPDV70ATC_NAST3"
         tabla_msg = self.session.findById(f"{nom_tbl_msg}")
@@ -175,13 +198,10 @@ class MiSessionSAP:
         self.session.findById(f"{nom_tbl_msg}/ctxtNAST-SPRAS[6,{fila_msg}]").text = "ES"
         self.session.findById(f"{nom_tbl_msg}/ctxtDNAST-KSCHL[1,{fila_msg}]").setFocus()
 
-    
-
         # seleccionar la fila recien agregada y pasar a "Datos adicionales"
         self.session.findById(f"{nom_tbl_msg}").getAbsoluteRow(fila_msg).selected = True
         self.session.findById("wnd[0]/tbar[1]/btn[5]").press()
     
-
         # # cambiar la modalidad de envio a "Enviar inmediatamente (al grabar la aplicacion)"
         self.session.findById("wnd[0]/usr/cmbNAST-VSZTP").key = "4"
         # self.session.findById("wnd[0]/tbar[0]/btn[0]").press()
@@ -189,7 +209,22 @@ class MiSessionSAP:
         # # grabar y volver
         self.session.findById("wnd[0]/tbar[0]/btn[3]").press() #volver
         self.session.findById("wnd[0]/tbar[0]/btn[3]").press() #volver
-        self.session.findById("wnd[0]/tbar[0]/btn[11]").press() # ! grabar
+
+        # self.session.findById("wnd[0]/tbar[0]/btn[11]").press() # ! grabar
+
+        # TODO: agregar return de liberacion exitosa para cerrar sap
+        # return False
+        try:
+            # *probar si grabar funciona
+            # self.session.findById("wnd[0]/tbar[0]/btn[11]").press() # ! grabar
+            pass
+        except Exception as e:
+            print(e)
+            return False
+        else:
+            return True
+
+
 
     def validar_liberacion(self):
         base_header = "wnd[0]/usr/subSUB0:SAPLMEGUI:0010/subSUB1:SAPLMEVIEWS:1100/subSUB2:SAPLMEVIEWS:1200/subSUB1:SAPLMEGUI:1102/tabsHEADER_DETAIL"
@@ -217,15 +252,19 @@ def liberar_mensaje(n_documento):
         print("Error al cargar el pedido")
     # SAP_session.prep_tx_ME29N(n_documento)
 
-    # TODO: agregar revision de si esta liberado por logistica
-    # if not SAP_session.revisar_liberado_logistica():
-    #     print("El pedido no esta liberado por logistica, no se continua")
-    #     return False
-
-    SAP_session.agregar_mensaje()
-    # SAP_session.validar_liberacion()
-
-    return False # TODO: ver como devolver el flag segun el flujo
+    estado_liberacion = SAP_session.estado_liberacion()
+    if estado_liberacion == 0:
+        print("El pedido no se puede liberar, revisar!!")
+        return False
+    elif estado_liberacion == 1:
+        print("Liberacion correcta")
+        return True
+    elif estado_liberacion == 2:
+        if SAP_session.agregar_mensaje():
+            return SAP_session.estado_liberacion() == 1 
+        else:
+            print("Revisar")
+            return False
 
 def liberar_documentos(total_filas, mygrid, umbral_precio):
     fila = 0
@@ -247,7 +286,3 @@ def liberar_documentos(total_filas, mygrid, umbral_precio):
 
     print(f"Pedidos liberados: {liberados}")
     return fila == 0
-            
-# TODO: funcion para ejecutar liberacion
-    # - documento particular
-    # - todos los documentos
