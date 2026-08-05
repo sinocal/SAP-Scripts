@@ -16,7 +16,7 @@ import argparse
 
 parser = argparse.ArgumentParser()
 parser.add_argument("-d", "--documento", required=True, help="documento de compras")
-parser.add_argument("-m", "--maximize", required=False, help="documento de compras")
+parser.add_argument("-m", "--maximize", required=False, default="false", help="documento de compras")
 # ejemplo 4209777610
 args = parser.parse_args()
 

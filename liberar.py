@@ -29,7 +29,7 @@ import sys
 
 parser = argparse.ArgumentParser()
 parser.add_argument("-d", "--documento", required=False, help="documento de compras")
-parser.add_argument("-m", "--maximize", required=False, help="documento de compras")
+parser.add_argument("-m", "--maximize", required=False, default="false", help="documento de compras")
 # ejemplo 4209722320
 args = parser.parse_args()
 

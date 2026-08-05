@@ -179,15 +179,18 @@ class SapHub(ctk.CTk):
             self.log("Debe ingresar un N° de documento para liberar por mensaje.")
             return
 
+        maximize = False
+
         self._start_job("Liberando pedido por mensaje (ME29N)...")
-        threading.Thread(target=self._run_script, args=("liberar_msg.py", n_documento), daemon=True).start()
+        threading.Thread(target=self._run_script, args=("liberar_msg.py", n_documento, maximize), daemon=True).start()
 
     # ------------------------------------------------------------ scripts
 
-    def _run_script(self, script_name, n_documento):
+    def _run_script(self, script_name, n_documento, maximize=False):
         cmd = [sys.executable, "-u", os.path.join(BASE_DIR, script_name)]
         if n_documento:
             cmd += ["-d", n_documento]
+        cmd += ["-m", "true" if maximize else "false"]
 
         try:
             proc = subprocess.Popen(
