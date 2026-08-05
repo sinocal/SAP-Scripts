@@ -29,6 +29,7 @@ import sys
 
 parser = argparse.ArgumentParser()
 parser.add_argument("-d", "--documento", required=False, help="documento de compras")
+parser.add_argument("-m", "--maximize", required=False, help="documento de compras")
 # ejemplo 4209722320
 args = parser.parse_args()
 
@@ -37,12 +38,13 @@ if __name__ == "__main__":
     # This code only runs if the script is executed directly
     print("Iniciando proceso de liberacion de calzadas en la transaccion ME28")
     n_documento = args.documento
-    # print(n_documento)
+    maximize = args.maximize.lower() == "true"
+    # print(maximize==False, "arg")
 
     #abrir SAP desde 0
     f.abrir_sap()
 
-    flag_fin = f.liberar(n_documento)
+    flag_fin = f.liberar(n_documento, maximize=maximize)
 
     if flag_fin:
         # entrar a la transaccion y cerrar

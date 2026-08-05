@@ -163,9 +163,10 @@ class SapHub(ctk.CTk):
             return
 
         n_documento = self.entry_doc_liberar.get().strip() or None
+        maximize = False
 
         self._start_job("Liberando pedidos (ME28)...")
-        threading.Thread(target=self._run_script, args=("liberar.py", n_documento), daemon=True).start()
+        threading.Thread(target=self._run_script, args=("liberar.py", n_documento, maximize), daemon=True).start()
 
     # ------------------------------------------------------------- ME29N
 

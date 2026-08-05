@@ -38,10 +38,11 @@ def cerrar_sap():
 
     subprocess.run(["taskkill", "/IM", "saplogon.exe", "/F"],check=False)
 
-def liberar(n_documento, umbral_precio = 10000000):
+def liberar(n_documento, umbral_precio = 10000000, maximize=False):
     # abrir SAP
-    SAP_session = MiSessionSAP()
-    
+    # print(maximize)
+    SAP_session = MiSessionSAP(maximize)
+    # print(maximize)
     # Abrir transaccion, cerrar script en caso de que no haya un documento valido o no hayan documentos para liberar
     if not SAP_session.prep_tx_ME28(n_documento):
         sys.exit()
@@ -57,12 +58,14 @@ def liberar(n_documento, umbral_precio = 10000000):
     return flag_fin
 
 class MiSessionSAP:
-    def __init__(self):
+    def __init__(self, maximize=False):
         SapGuiAuto = win32com.client.GetObject("SAPGUI")
         application = SapGuiAuto.GetScriptingEngine
         connection = application.Children(0)
         self.session = connection.Children(0)
-        # self.session.findById("wnd[0]").iconify()
+        # TODO: Agregar un parametro para defar por defecto el minimizar y como opcional el que se muestre en la pantalla
+        if not maximize:
+            self.session.findById("wnd[0]").iconify()
 
     def prep_tx_ME28(self, n_documento):
 
@@ -129,8 +132,6 @@ class MiSessionSAP:
             return True
 
     def estado_liberacion(self):
-    # def revisar_liberado_logistica(self):
-
         # cambiar a la pestaña de "estrategia de liberacion"
         self.session.findById("wnd[0]/usr/subSUB0:SAPLMEGUI:0010/subSUB1:SAPLMEVIEWS:1100/subSUB2:SAPLMEVIEWS:1200/subSUB1:SAPLMEGUI:1102/tabsHEADER_DETAIL/tabpTABHDT13").select()
 
@@ -162,7 +163,6 @@ class MiSessionSAP:
         # return "Liberación efectuada" in status_lib_log and "Es posible liberar" in status_lib_pric
         
         # if "Es posible liberar" in status_lib_log and "Es posible liberar" in status_lib_pric:
-
 
     def agregar_mensaje(self):
         base_header = "wnd[0]/usr/subSUB0:SAPLMEGUI:0010/subSUB1:SAPLMEVIEWS:1100/subSUB2:SAPLMEVIEWS:1200/subSUB1:SAPLMEGUI:1102/tabsHEADER_DETAIL"
@@ -224,8 +224,6 @@ class MiSessionSAP:
         else:
             return True
 
-
-
     def validar_liberacion(self):
         base_header = "wnd[0]/usr/subSUB0:SAPLMEGUI:0010/subSUB1:SAPLMEVIEWS:1100/subSUB2:SAPLMEVIEWS:1200/subSUB1:SAPLMEGUI:1102/tabsHEADER_DETAIL"
         self.session.findById(f"{base_header}/tabpTABHDT8").select()
@@ -242,9 +240,9 @@ class MiSessionSAP:
         self.session.findById("wnd[0]/tbar[0]/btn[3]").press()
         self.session.findById("wnd[0]/tbar[0]/btn[3]").press()
 
-def liberar_mensaje(n_documento):
+def liberar_mensaje(n_documento, maximize=False):
     # abrir SAP
-    SAP_session = MiSessionSAP()
+    SAP_session = MiSessionSAP(maximize)
 
     # Abrir transaccion ME29N sobre el pedido indicado
     if not SAP_session.prep_tx_ME29N(n_documento):
@@ -271,7 +269,6 @@ def liberar_documentos(total_filas, mygrid, umbral_precio):
     liberados = 0
     for _ in range(total_filas):
         # print('Liberar: ', fila)
-
         precioNeto = mygrid.GetCellValue(fila, "NETPR")
         precioNeto = int(precioNeto.replace(".", ""))
 
@@ -282,6 +279,12 @@ def liberar_documentos(total_filas, mygrid, umbral_precio):
             mygrid.setCurrentCell(fila,"ICON_RELEASE")
             mygrid.selectedRows = str(fila)
             mygrid.clickCurrentCell()
+            # TODO: agregar excepcion para manejar los errores cuando alguien tenga tomado el documento
+            try:
+                mygrid.clickCurrentCell()
+            except Exception as e:
+                print(e)
+
             liberados += 1
 
     print(f"Pedidos liberados: {liberados}")

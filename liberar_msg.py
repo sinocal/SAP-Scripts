@@ -16,6 +16,7 @@ import argparse
 
 parser = argparse.ArgumentParser()
 parser.add_argument("-d", "--documento", required=True, help="documento de compras")
+parser.add_argument("-m", "--maximize", required=False, help="documento de compras")
 # ejemplo 4209777610
 args = parser.parse_args()
 
@@ -23,11 +24,12 @@ args = parser.parse_args()
 if __name__ == "__main__":
     print("Iniciando proceso de liberacion por mensaje en la transaccion ME29N")
     n_documento = args.documento
+    maximize = args.maximize.lower() == "true"
 
     # abrir SAP desde 0
     f.abrir_sap()
 
-    flag_fin = f.liberar_mensaje(n_documento)
+    flag_fin = f.liberar_mensaje(n_documento, maximize=maximize)
 
     if flag_fin:
         # entrar a la transaccion y cerrar
