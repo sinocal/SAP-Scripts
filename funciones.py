@@ -24,7 +24,7 @@ def abrir_sap():
         SapGuiAuto = win32com.client.GetObject("SAPGUI")
 
     hwnd_logon = win32gui.FindWindow(None, "SAP Logon 800")
-    win32gui.ShowWindow(hwnd_logon, win32con.SW_MINIMIZE)
+    win32gui.ShowWindow(hwnd_logon, win32con.SW_SHOWMINIMIZED)
 
     # subprocess.Popen("C://Program Files//SAP//FrontEnd//SAPGUI//saplogon.exe")
     # SapGuiAuto = win32com.client.GetObject("SAPGUI")
