@@ -1,24 +1,38 @@
 import win32com.client
+import win32gui
+import win32con
 import sys
 import subprocess
 import time
 
 
 def abrir_sap():
-    subprocess.Popen("C://Program Files//SAP//FrontEnd//SAPGUI//saplogon.exe")
-    # SapGuiAuto = win32com.client.GetObject("SAPGUI")
-    for _ in range(30):
-        try:
-            SapGuiAuto = win32com.client.GetObject("SAPGUI")
-            break
-        except:
-            time.sleep(1)
+    try:
+        SapGuiAuto = win32com.client.GetObject("SAPGUI")
+    except:
+        subprocess.Popen("C://Program Files//SAP//FrontEnd//SAPGUI//saplogon.exe")
+        for _ in range(30):
+            try:
+                SapGuiAuto = win32com.client.GetObject("SAPGUI")
+                # SapGuiAuto.WindowState = -4140
+                break
+            except:
+                time.sleep(1)
+        else:
+            raise Exception("SAP Logon no inició correctamente")
     else:
-        raise Exception("SAP Logon no inició correctamente")
-    
+        SapGuiAuto = win32com.client.GetObject("SAPGUI")
+
+    hwnd_logon = win32gui.FindWindow(None, "SAP Logon 800")
+    win32gui.ShowWindow(hwnd_logon, win32con.SW_MINIMIZE)
+
+    # subprocess.Popen("C://Program Files//SAP//FrontEnd//SAPGUI//saplogon.exe")
+    # SapGuiAuto = win32com.client.GetObject("SAPGUI")
+
     application = SapGuiAuto.GetScriptingEngine
     conn_name = "01. ERP EHP8 Produccion"
     connection = application.OpenConnection(conn_name, True)
+
     # time.sleep(5)
 
 def cerrar_sap():
@@ -216,7 +230,7 @@ class MiSessionSAP:
         # return False
         try:
             # *probar si grabar funciona
-            # self.session.findById("wnd[0]/tbar[0]/btn[11]").press() # ! grabar
+            self.session.findById("wnd[0]/tbar[0]/btn[11]").press() # ! grabar
             pass
         except Exception as e:
             print(e)
@@ -251,18 +265,20 @@ def liberar_mensaje(n_documento, maximize=False):
     # SAP_session.prep_tx_ME29N(n_documento)
 
     estado_liberacion = SAP_session.estado_liberacion()
-    if estado_liberacion == 0:
-        print("El pedido no se puede liberar, revisar!!")
-        return False
-    elif estado_liberacion == 1:
-        print("Liberacion correcta")
-        return True
-    elif estado_liberacion == 2:
-        if SAP_session.agregar_mensaje():
-            return SAP_session.estado_liberacion() == 1 
-        else:
-            print("Revisar")
-            return False
+    SAP_session.agregar_mensaje()
+    return True
+    # if estado_liberacion == 0:
+    #     print("El pedido no se puede liberar, revisar!!")
+    #     return False
+    # elif estado_liberacion == 1:
+    #     print("Liberacion correcta")
+    #     return True
+    # elif estado_liberacion == 2:
+    #     if SAP_session.agregar_mensaje():
+    #         return SAP_session.estado_liberacion() == 1 
+    #     else:
+    #         print("Revisar")
+    #         return False
 
 def liberar_documentos(total_filas, mygrid, umbral_precio):
     fila = 0

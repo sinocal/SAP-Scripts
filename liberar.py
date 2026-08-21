@@ -43,7 +43,8 @@ if __name__ == "__main__":
 
     #abrir SAP desde 0
     f.abrir_sap()
-
+    # TODO: mejorar el inicio de sap gui, abrir si no está abierto 
+    # TODO: cerrar solo la venta de la sesion no la de la app para futuras operaciones 
     flag_fin = f.liberar(n_documento, maximize=maximize)
 
     if flag_fin:
