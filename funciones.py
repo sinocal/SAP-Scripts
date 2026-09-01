@@ -36,6 +36,7 @@ def abrir_sap():
     # time.sleep(5)
 
 def cerrar_sap():
+    time.sleep(1) # TODO: revisar si sirve de algo
     SapGuiAuto = win32com.client.GetObject("SAPGUI")
     application = SapGuiAuto.GetScriptingEngine
     connection = application.Children(0)
@@ -49,8 +50,8 @@ def cerrar_sap():
     except Exception as e:
         print(e)
     
-
-    subprocess.run(["taskkill", "/IM", "saplogon.exe", "/F"],check=False)
+    # cerrar sap logon - ya no se recomienda usarlo para hacer mas rapida la apertura de nuevos casos a futuro 
+    # subprocess.run(["taskkill", "/IM", "saplogon.exe", "/F"],check=False)
 
 def liberar(n_documento, umbral_precio = 10000000, maximize=False):
     # abrir SAP
@@ -210,7 +211,7 @@ class MiSessionSAP:
         self.session.findById(f"{nom_tbl_msg}/ctxtDNAST-PARVW[4,{fila_msg}]").text = "PR"
         self.session.findById(f"{nom_tbl_msg}/ctxtDV70A-PARNR12[5,{fila_msg}]").text = "1000"
         self.session.findById(f"{nom_tbl_msg}/ctxtNAST-SPRAS[6,{fila_msg}]").text = "ES"
-        self.session.findById(f"{nom_tbl_msg}/ctxtDNAST-KSCHL[1,{fila_msg}]").setFocus()
+        # self.session.findById(f"{nom_tbl_msg}/ctxtDNAST-KSCHL[1,{fila_msg}]").setFocus()
 
         # seleccionar la fila recien agregada y pasar a "Datos adicionales"
         self.session.findById(f"{nom_tbl_msg}").getAbsoluteRow(fila_msg).selected = True
@@ -222,7 +223,9 @@ class MiSessionSAP:
 
         # # grabar y volver
         self.session.findById("wnd[0]/tbar[0]/btn[3]").press() #volver
-        self.session.findById("wnd[0]/tbar[0]/btn[3]").press() #volver
+        # self.session.findById("wnd[0]/tbar[0]/btn[3]").press() #volver
+
+        time.sleep(5)
 
         # self.session.findById("wnd[0]/tbar[0]/btn[11]").press() # ! grabar
 
@@ -231,7 +234,7 @@ class MiSessionSAP:
         try:
             # *probar si grabar funciona
             self.session.findById("wnd[0]/tbar[0]/btn[11]").press() # ! grabar
-            pass
+            # pass
         except Exception as e:
             print(e)
             return False
@@ -264,9 +267,13 @@ def liberar_mensaje(n_documento, maximize=False):
         print("Error al cargar el pedido")
     # SAP_session.prep_tx_ME29N(n_documento)
 
-    estado_liberacion = SAP_session.estado_liberacion()
-    SAP_session.agregar_mensaje()
-    return True
+    # TODO: revisar porque está duplicando mensajes, uno queda bien y el otro con errorpero el pedido si se libera
+    # estado_liberacion = SAP_session.estado_liberacion()
+    # SAP_session.agregar_mensaje()
+    # return True
+    # return False
+    return SAP_session.agregar_mensaje()
+
     # if estado_liberacion == 0:
     #     print("El pedido no se puede liberar, revisar!!")
     #     return False
@@ -294,7 +301,7 @@ def liberar_documentos(total_filas, mygrid, umbral_precio):
             # liberar el primer item de la lista hasta que se acabe la lista
             mygrid.setCurrentCell(fila,"ICON_RELEASE")
             mygrid.selectedRows = str(fila)
-            mygrid.clickCurrentCell()
+            # mygrid.clickCurrentCell()
             # TODO: agregar excepcion para manejar los errores cuando alguien tenga tomado el documento
             try:
                 mygrid.clickCurrentCell()
